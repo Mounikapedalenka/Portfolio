@@ -9,43 +9,36 @@ const Contact = () => {
 const [status, setStatus] = useState("");
 
 const handleSubmit = async (e) => {
-
   e.preventDefault();
+  setStatus("Sending...");
 
   try {
-    const response = await fetch(
-      "https://portfolio-backend-ha6x.onrender.com/api/contact",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          email,
-          message,
-        }),
-      }
-    );
+    const response = await fetch("https://portfolio-backend-ha6x.onrender.com/api/contact", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(formData)
+    });
 
-    const data = await response.json();
+    const result = await response.json();
 
-    if (response.ok && data.success) {
-      alert("Message sent successfully!");
-
-      setName("");
-      setEmail("");
-      setMessage("");
-    } else {
-      alert(data.message || "Something went wrong!");
+    if (!response.ok) {
+      throw new Error(result.message || "Something went wrong");
     }
+
+    setStatus(result.message);
+
+    setFormData({
+      name: "",
+      email: "",
+      message: ""
+    });
+
   } catch (error) {
-    console.error("Contact form error:", error);
-    alert("Unable to send message. Please try again.");
+    setStatus(error.message || "Unable to send message");
   }
 };
-
-
 
   return (
     <section id="contact" className="relative py-24 bg-[#03050a] overflow-hidden">
