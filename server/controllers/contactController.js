@@ -1,22 +1,21 @@
 
 const Contact = require("../models/Contact");
-const nodemailer = require("nodemailer");
 
-// Gmail Transporter
-const transporter = nodemailer.createTransport({
-  service: "gmail",
+// HTML escape helper
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => {
+    const entities = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    };
 
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  },
+    return entities[char];
+  });
+}
 
-  connectionTimeout: 15000,
-  greetingTimeout: 15000,
-  socketTimeout: 20000
-});
-
-// Submit Contact Form
 const submitContact = async (req, res) => {
   try {
     console.log("1. Contact request received");
@@ -31,7 +30,6 @@ const submitContact = async (req, res) => {
       });
     }
 
-    // Validate email
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailPattern.test(email)) {
@@ -41,13 +39,12 @@ const submitContact = async (req, res) => {
       });
     }
 
-    // Check environment variables
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-      console.error("Email credentials are missing");
+    if (!process.env.RESEND_API_KEY) {
+      console.error("RESEND_API_KEY is missing");
 
       return res.status(500).json({
         success: false,
-        message: "Email configuration is missing"
+        message: "Email service is not configured"
       });
     }
 
@@ -62,98 +59,77 @@ const submitContact = async (req, res) => {
 
     console.log("2. Contact saved:", contact._id);
 
-    // Send Email
-    console.log("3. Starting email process");
+    // Send email through Resend HTTPS API
+    console.log("3. Sending email through Resend");
 
-    try {
-      const info = await transporter.sendMail({
-        from: `"Portfolio Website" <${process.env.EMAIL_USER}>`,
-
-        to: process.env.EMAIL_USER,
-
-        replyTo: email,
-
-        subject: `New Portfolio Contact Message from ${name}`,
-
-        text: `
-You have received a new message from your portfolio website.
+    const response = await fetch(
+      "https://api.resend.com/emails",
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from: "Portfolio <onboarding@resend.dev>",
+          to: [process.env.EMAIL_USER],
+          reply_to: email,
+          subject: `New Portfolio Message from ${name}`,
+          text: `
+New portfolio contact message
 
 Name: ${name}
-
 Email: ${email}
 
 Message:
 ${message}
-        `,
+          `,
+          html: `
+            <div style="font-family: Arial, sans-serif; padding: 20px;">
+              <h2>New Portfolio Contact Message</h2>
 
-        html: `
-          <div style="font-family: Arial, sans-serif; padding: 20px;">
-            <h2>New Portfolio Contact Message</h2>
+              <p><strong>Name:</strong> ${escapeHtml(name)}</p>
 
-            <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+              <p><strong>Email:</strong> ${escapeHtml(email)}</p>
 
-            <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+              <h3>Message:</h3>
 
-            <h3>Message:</h3>
+              <p>${escapeHtml(message).replace(/\n/g, "<br>")}</p>
+            </div>
+          `
+        })
+      }
+    );
 
-            <p>${escapeHtml(message).replace(/\n/g, "<br>")}</p>
+    const result = await response.json();
 
-            <hr />
-
-            <p>Sent from your portfolio website.</p>
-          </div>
-        `
-      });
-
-      console.log("4. EMAIL ACCEPTED SUCCESSFULLY");
-      console.log("Message ID:", info.messageId);
-      console.log("Accepted recipients:", info.accepted);
-      console.log("Rejected recipients:", info.rejected);
-
-      return res.status(201).json({
-        success: true,
-        emailSent: true,
-        message: "Your message has been sent successfully!"
-      });
-
-    } catch (emailError) {
-
-      console.error("EMAIL SENDING FAILED");
-      console.error("Error name:", emailError.name);
-      console.error("Error code:", emailError.code);
-      console.error("Error message:", emailError.message);
+    if (!response.ok) {
+      console.error("4. RESEND ERROR:", result);
 
       return res.status(201).json({
         success: true,
         emailSent: false,
-        message: "Your message was saved, but email notification failed."
+        message: "Message saved, but email delivery failed."
       });
     }
 
-  } catch (error) {
+    console.log("4. EMAIL ACCEPTED BY RESEND");
+    console.log("Resend Email ID:", result.id);
 
+    return res.status(201).json({
+      success: true,
+      emailSent: true,
+      message: "Your message has been sent successfully!"
+    });
+
+  } catch (error) {
     console.error("CONTACT FORM ERROR:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to save your contact message."
+      message: "Something went wrong."
     });
   }
 };
-
-// Escape HTML to prevent HTML injection in email
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    };
-
-    return entities[char];
-  });
-}
 
 module.exports = { submitContact };
