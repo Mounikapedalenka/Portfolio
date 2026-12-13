@@ -1,5 +1,6 @@
 
 const Contact = require("../models/contact");
+const nodemailer = require("nodemailer");
 
 const submitContact = async (req, res) => {
   try {
@@ -21,6 +22,7 @@ const submitContact = async (req, res) => {
       });
     }
 
+    // Save message to MongoDB
     const contact = new Contact({
       name,
       email,
@@ -28,6 +30,30 @@ const submitContact = async (req, res) => {
     });
 
     await contact.save();
+
+    // Configure Gmail transporter
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS
+      }
+    });
+
+    // Send notification email
+    await transporter.sendMail({
+      from: process.env.EMAIL_USER,
+      to: "mounikapedalenka273@gmail.com",
+      replyTo: email,
+      subject: `New Portfolio Contact Message from ${name}`,
+      text: `
+Name: ${name}
+Email: ${email}
+
+Message:
+${message}
+      `
+    });
 
     return res.status(201).json({
       success: true,
@@ -39,7 +65,7 @@ const submitContact = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Unable to submit your message. Please try again."
+      message: "Message saved or email delivery failed. Please try again."
     });
   }
 };

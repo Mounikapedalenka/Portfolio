@@ -3,21 +3,29 @@ const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
 
+dotenv.config();
+
 const connectDB = require("./config/db");
 const contactRoutes = require("./routes/contactRoutes");
 
-dotenv.config();
-
 const app = express();
 
+// CORS Configuration
 app.use(cors({
-  origin: "http://localhost:3000"
+  origin: [
+    "http://localhost:5173",
+    "http://localhost:3000"
+  ],
+  methods: ["GET", "POST", "PUT", "DELETE"],
+  allowedHeaders: ["Content-Type"]
 }));
 
 app.use(express.json());
 
+// Database Connection
 connectDB();
 
+// Contact Routes
 app.use("/api/contact", contactRoutes);
 
 app.get("/", (req, res) => {
