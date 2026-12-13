@@ -1,5 +1,5 @@
 
-const Contact = require("../models/contact");
+const Contact = require("../models/Contact");
 const nodemailer = require("nodemailer");
 
 const submitContact = async (req, res) => {
